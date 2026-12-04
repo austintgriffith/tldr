@@ -5,8 +5,8 @@ One-click TLDR of the web page you're on. Chrome extension.
 Click the icon. It reads the page, asks Claude (or GPT), and shows:
 
 - **What this is** — one sentence on what the page is.
-- **In short** — the main point in 1-2 sentences.
-- **TLDR** — 4 to 8 bullets with the interesting parts.
+- **In short** — the main point in one sentence.
+- **TLDR** — 3 to 6 short bullets.
 
 Select text first and it summarizes just the selection.
 
