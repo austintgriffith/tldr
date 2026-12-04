@@ -14,7 +14,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 function paintEngine() { for (const b of $engine.querySelectorAll('button')) b.classList.toggle('on', b.dataset.e === engine); }
 
 function asText(r) {
-  return [r.what, '', r.short, '', ...r.points.map((p) => '- ' + p)].join('\n');
+  return [...(r.simple ? [r.simple, ''] : []), r.what, '', r.short, '', ...r.points.map((p) => '- ' + p)].join('\n');
 }
 
 function show(r, cached) {
@@ -22,6 +22,7 @@ function show(r, cached) {
   const src = SOURCES[r.source] || 'the page';
   const cut = r.truncated ? `, first ${Math.round(MAX_CHARS / 1000)}k characters only` : '';
   $out.innerHTML =
+    (r.simple ? `<div class="label">In plain English</div><div class="simple">${esc(r.simple)}</div>` : '') +
     `<div class="label">What this is</div><div class="what">${esc(r.what)}</div>` +
     `<div class="label">In short</div><div class="short">${esc(r.short)}</div>` +
     (r.points.length ? `<div class="label">TLDR</div><ul>${r.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '') +

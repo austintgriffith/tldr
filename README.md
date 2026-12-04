@@ -4,6 +4,7 @@ One-click TLDR of the web page you're on. Chrome extension.
 
 Click the icon. It reads the page, asks Claude (or GPT), and shows:
 
+- **In plain English** — 2-3 sentences a non-expert can follow. No jargon.
 - **What this is** — one sentence on what the page is.
 - **In short** — the main point in one sentence.
 - **TLDR** — 3 to 6 short bullets.
@@ -30,7 +31,7 @@ Built from [tweet-qa](https://github.com/clawdbotatg/tweet-qa); same setup.
   and shows the result. Results are kept per URL until the browser closes, so
   reopening the popup is instant. **Redo** asks again.
 - `bridge/bridge.py` — stdlib-only server on **127.0.0.1:8794**. `POST /tldr`
-  shells out to `claude -p` or `codex exec` and returns `{what, short, points}`.
+  shells out to `claude -p` or `codex exec` and returns `{simple, what, short, points}`.
   Only accepts requests from Chrome extensions, not web pages.
 
 ## Which Claude account
