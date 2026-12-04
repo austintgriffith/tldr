@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 400px; margin: 0; padding: 14px; font: 14px/1.45 -apple-system, system-ui, sans-serif; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .top b { font-size: 15px; }
+  .seg { display: inline-flex; border: 1px solid #8884; border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; color: inherit; }
+  .seg button.on { background: #f97316; color: #fff; }
+  #status { padding: 12px; border-radius: 10px; background: #8881; color: #888; }
+  #status.err { background: #f59e0b22; color: inherit; }
+  #status:empty { display: none; }
+  #out { max-height: 480px; overflow-y: auto; }
+  .label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #f97316; margin: 14px 0 4px; }
+  .label:first-child { margin-top: 2px; }
+  .what { font-weight: 600; }
+  .short { font-size: 15px; }
+  ul { margin: 0 0 0 18px; padding: 0; }
+  li { margin: 5px 0; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; padding: 8px; border: 0; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; background: #8882; color: inherit; }
+  .dim { color: #888; font-size: 12px; margin-top: 8px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid #8884; border-top-color: #f97316; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div class="top">
+    <b>TLDR</b>
+    <div class="seg" id="engine">
+      <button data-e="claude">Claude</button>
+      <button data-e="codex">GPT</button>
+    </div>
+  </div>
+  <div id="status"><span class="spin"></span>Reading the page…</div>
+  <div id="out"></div>
+  <script src="page.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "TLDR",
+  "version": "0.1.0",
+  "description": "One click: a TLDR of the page you're on. What it is, the short version, and the interesting parts. Runs through the local claude / codex CLI.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1:8794/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "TLDR this page (or your selected text)",
+    "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+  },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}

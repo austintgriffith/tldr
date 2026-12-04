@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.clawd.tldr</string>
+  <key>ProgramArguments</key><array>
+    <string>/usr/bin/python3</string>
+    <string>$PWD/bridge/bridge.py</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key><string>$HOME</string>
+    <!-- claude finds its Keychain login by $USER; launchd does not set it -->
+    <key>USER</key><string>$USER</string>
+    <key>LOGNAME</key><string>$USER</string>
+    <!-- optional pin: first login to try; empty = auto-discover ~/.clawd-accounts/* then ~/.claude -->
+    <key>TLDR_CLAUDE_CONFIG_DIR</key><string>$CLAUDE_CONFIG_DIR</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$HOME/.tldr/bridge.log</string>
+  <key>StandardErrorPath</key><string>$HOME/.tldr/bridge.log</string>
+</dict></plist>
