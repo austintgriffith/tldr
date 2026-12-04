@@ -33,6 +33,18 @@ Built from [tweet-qa](https://github.com/clawdbotatg/tweet-qa); same setup.
   shells out to `claude -p` or `codex exec` and returns `{what, short, points}`.
   Only accepts requests from Chrome extensions, not web pages.
 
+## Which Claude account
+
+The bridge uses the 1-year `CLAUDE_TOKEN_*` tokens from the harness's `.clawd-harness.env`
+(or `~/.tldr/tokens.env`). No sign-in needed.
+
+Every 10 minutes it checks usage on each token and ranks them: spare weekly quota divided by
+hours until the weekly reset. So quota that is about to expire unused gets spent first.
+Accounts that are nearly out go last. If the pick fails, it tries the next one.
+
+See the current order: `curl -s http://127.0.0.1:8794/usage`. The popup footer shows which
+account answered.
+
 ## Tuning
 
 The prompt is at the top of `bridge/bridge.py`. Edit it, then restart the bridge:

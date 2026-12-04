@@ -8,7 +8,9 @@ GET  /health -> {"ok": true, "engines": {...}}
 Shells out to the `claude` or `codex` CLI so it bills the subscription, not an API key.
 Stdlib only. Run: python3 bridge.py   (or via the launchd plist in this dir)
 """
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile, time
+import urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("TLDR_PORT", "8794"))
@@ -114,6 +116,66 @@ def _tokens():
     return [("token:" + n.lower(), t) for n, t in sorted(found.items())]
 
 
+USAGE_TTL_S = int(os.environ.get("TLDR_USAGE_TTL", "600"))
+_USAGE = {"at": 0.0, "rows": []}   # cached ranking: [{"name", "score", "u5", "u7", "r7", "ok"}]
+
+
+def _probe(token):
+    """Usage of one subscription token, read from the rate-limit headers of a 1-token message.
+    (The usage endpoints refuse these tokens.) Returns {"ok", "u5", "u7", "r5", "r7"}."""
+    body = json.dumps({"model": "claude-haiku-4-5-20251001", "max_tokens": 1,
+                       "system": "You are Claude Code, Anthropic's official CLI for Claude.",
+                       "messages": [{"role": "user", "content": "hi"}]}).encode()
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
+        "User-Agent": "claude-cli/2.1.291 (external, cli)", "Authorization": "Bearer " + token,
+        "anthropic-beta": "oauth-2025-04-20", "anthropic-version": "2023-06-01",
+        "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            h, code = r.headers, r.status
+    except urllib.error.HTTPError as e:
+        h, code = e.headers, e.code
+    except Exception:  # noqa: BLE001  network trouble: unknown usage, still usable
+        return {"ok": True, "u5": 0.0, "u7": 0.0, "r5": 0.0, "r7": 0.0, "unknown": True}
+
+    def num(k):
+        try:
+            return float(h.get("anthropic-ratelimit-unified-" + k) or 0)
+        except ValueError:
+            return 0.0
+    allowed = (h.get("anthropic-ratelimit-unified-status") or "allowed") == "allowed"
+    return {"ok": code == 200 and allowed, "u5": num("5h-utilization"), "u7": num("7d-utilization"),
+            "r5": num("5h-reset"), "r7": num("7d-reset")}
+
+
+def _score(p, now):
+    """Higher = use first. Spare weekly quota per hour left before it resets: quota that is
+    about to expire unused wins. Accounts that are walled or nearly out go last."""
+    if not p["ok"] or p["u5"] >= 0.9 or p["u7"] >= 0.95:
+        return -1.0
+    hours = max((p["r7"] - now) / 3600.0, 1.0) if p["r7"] else 168.0
+    return (1.0 - p["u7"]) / hours
+
+
+def _ranked_tokens(force=False):
+    """[(label, token)] best first. Probes all tokens in parallel, cached for USAGE_TTL_S."""
+    toks = _tokens()
+    now = time.time()
+    by_name = dict(toks)
+    fresh = (not force and now - _USAGE["at"] < USAGE_TTL_S
+             and {r["name"] for r in _USAGE["rows"]} == set(by_name))
+    if not fresh and toks:
+        with ThreadPoolExecutor(max_workers=len(toks)) as ex:
+            probes = list(ex.map(_probe, [t for _, t in toks]))
+        rows = [dict(p, name=n, score=_score(p, now)) for (n, _), p in zip(toks, probes)]
+        rows.sort(key=lambda r: -r["score"])
+        _USAGE.update(at=now, rows=rows)
+        print("usage ranking: " + ", ".join(
+            f"{r['name']} 7d={r['u7']:.0%} resets in {max(r['r7'] - now, 0) / 3600:.0f}h"
+            + ("" if r["score"] >= 0 else " (skip)") for r in rows), file=sys.stderr, flush=True)
+    return [(r["name"], by_name[r["name"]]) for r in _USAGE["rows"] if r["name"] in by_name]
+
+
 def _login_dirs():
     """Logged-in claude config dirs, best first: explicit env, then ~/.clawd-accounts/*, then ~/.claude."""
     candidates = [CLAUDE_CONFIG_DIR] if CLAUDE_CONFIG_DIR else []
@@ -178,18 +240,21 @@ def _run_claude_model(prompt, model):
     never touches a sign-in."""
     global _LAST_GOOD
     errors = []
-    for group in (lambda: [(n, "", t) for n, t in _tokens()],
-                  lambda: [(n, c, "") for n, c in _login_dirs()]):
-        accounts = group()
+    def logins():
+        accounts = [(n, c, "") for n, c in _login_dirs()]
         accounts.sort(key=lambda a: a[0] != _LAST_GOOD)  # stable: last good one first
-        for label, cfg, token in accounts:
+        return accounts
+    # Tokens come ranked by usage: most spare weekly quota that resets soonest goes first.
+    for group in (lambda: [(n, "", t) for n, t in _ranked_tokens()], logins):
+        for label, cfg, token in group():
             try:
                 out = _run_claude_in(prompt, cfg, token, model)
                 _LAST_GOOD = label
-                return out, model
+                return out, model, label
             except RuntimeError as e:
                 if not _LIMIT_RE.search(str(e)):
                     raise
+                _USAGE["at"] = 0.0  # ranking was wrong; re-probe next time
                 print(f"claude walled on {label} ({model}): {e}", file=sys.stderr, flush=True)
                 errors.append(f"{label}: {e}")
     if not errors:
@@ -214,7 +279,7 @@ def run_codex(prompt):
         with open(out_path) as f:
             text = f.read()
         m = re.search(r"^model:\s*(\S+)", p.stderr + "\n" + p.stdout, re.M)
-        return text, (CODEX_MODEL or (m.group(1) if m else "codex-default"))
+        return text, (CODEX_MODEL or (m.group(1) if m else "codex-default")), "codex"
     finally:
         try:
             os.unlink(out_path)
@@ -238,9 +303,10 @@ def parse_tldr(raw):
 
 def tldr(engine, title, url, text):
     prompt = PROMPT % (title[:300], url[:500], text[:MAX_CHARS])
-    raw, model = (run_codex if engine == "codex" else run_claude)(prompt)
+    raw, model, account = (run_codex if engine == "codex" else run_claude)(prompt)
     v = parse_tldr(raw)
-    v.update(engine=engine, model=model)
+    v.update(engine=engine, model=model, account=account)
+    print(f"served by {account} ({model})", file=sys.stderr, flush=True)
     return v
 
 
@@ -264,6 +330,15 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "engines": {
                 "claude": bool(shutil.which("claude")), "codex": bool(shutil.which("codex"))},
                 "claude_model": CLAUDE_MODEL, "codex_model": CODEX_MODEL or "default"})
+        if self.path == "/usage":
+            origin = self.headers.get("Origin", "")
+            if origin and not origin.startswith("chrome-extension://"):
+                return self._send(403, {"error": "forbidden origin"})
+            _ranked_tokens(force=True)
+            return self._send(200, {"order": [
+                {"account": r["name"], "week_used": r["u7"], "five_hour_used": r["u5"],
+                 "week_resets_in_hours": round(max(r["r7"] - time.time(), 0) / 3600, 1),
+                 "usable": r["score"] >= 0} for r in _USAGE["rows"]]})
         self._send(404, {"error": "not found"})
 
     def do_POST(self):

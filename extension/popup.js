@@ -25,7 +25,7 @@ function show(r, cached) {
     `<div class="label">What this is</div><div class="what">${esc(r.what)}</div>` +
     `<div class="label">In short</div><div class="short">${esc(r.short)}</div>` +
     (r.points.length ? `<div class="label">TLDR</div><ul>${r.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '') +
-    `<div class="dim">${esc(NAMES[r.engine] || r.engine)} · ${esc(r.model || '')} · from ${esc(src)}${cut}${cached ? ' · saved from earlier' : ''}</div>` +
+    `<div class="dim">${esc(NAMES[r.engine] || r.engine)} · ${esc(r.model || '')}${r.account ? ' · ' + esc(r.account.replace('token:', '')) : ''} · from ${esc(src)}${cut}${cached ? ' · saved from earlier' : ''}</div>` +
     `<div class="row"><button class="btn" id="again">Redo</button><button class="btn" id="copy">Copy</button></div>`;
   document.getElementById('again').addEventListener('click', () => run(true));
   document.getElementById('copy').addEventListener('click', async (e) => {
