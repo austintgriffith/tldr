@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p ~/.tldr ~/Library/LaunchAgents
 # USER is required — claude finds its Keychain credentials by user, and launchd doesn't set it.
-# The bridge runs on the 1-year CLAUDE_TOKEN_* tokens in the harness's .clawd-harness.env first
+# The bridge runs on any 1-year CLAUDE_TOKEN_* tokens in ~/.tldr/tokens.env first
 # (no sign-in). Logins are the fallback: CLAUDE_CONFIG_DIR from the installing shell (if any),
 # then logged-in dirs under ~/.clawd-accounts/* and ~/.claude.
 CFG="${CLAUDE_CONFIG_DIR:-}"

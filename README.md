@@ -11,18 +11,32 @@ Click the icon. It reads the page, asks Claude (or GPT), and shows:
 
 Select text first and it summarizes just the selection.
 
-Both engines run through their CLIs (`claude`, `codex`), so it uses your subscriptions, not an API key.
-Built from [tweet-qa](https://github.com/clawdbotatg/tweet-qa); same setup.
+It runs through the `claude` or `codex` CLI on your own computer, so it uses your
+existing Claude or ChatGPT subscription. No API key. Nothing goes to any server
+except the one your CLI already talks to.
+
+## What you need
+
+- Chrome (or any Chromium browser)
+- Python 3
+- The [Claude Code](https://claude.com/claude-code) CLI, signed in (`claude` works in your terminal).
+  Optional: the `codex` CLI for the GPT button.
 
 ## Setup
 
-1. Bridge (already installed on this Mac; rerun after moving the folder):
+1. Get the code:
    ```sh
-   sh bridge/install.sh
+   git clone https://github.com/austintgriffith/tldr && cd tldr
    ```
-   Or run it in a terminal: `python3 bridge/bridge.py`. Logs: `~/.tldr/bridge.log`.
-2. Extension: `chrome://extensions` → Developer mode → **Load unpacked** → pick `extension/`. Pin the icon.
-3. Open any page and click the icon.
+2. Start the bridge. This is a small local server the extension talks to.
+   - macOS, runs in the background and starts at login:
+     ```sh
+     sh bridge/install.sh
+     ```
+   - Anything else, or just to try it: `python3 bridge/bridge.py` and leave it running.
+3. Load the extension: open `chrome://extensions`, turn on **Developer mode**,
+   click **Load unpacked**, pick the `extension/` folder. Pin the icon.
+4. Open any page and click the icon.
 
 ## Parts
 
@@ -32,24 +46,29 @@ Built from [tweet-qa](https://github.com/clawdbotatg/tweet-qa); same setup.
   reopening the popup is instant. **Redo** asks again.
 - `bridge/bridge.py` — stdlib-only server on **127.0.0.1:8794**. `POST /tldr`
   shells out to `claude -p` or `codex exec` and returns `{simple, what, short, points}`.
-  Only accepts requests from Chrome extensions, not web pages.
+  It only listens on localhost and only accepts requests from Chrome extensions, not web pages.
 
 ## Which Claude account
 
-The bridge uses the 1-year `CLAUDE_TOKEN_*` tokens from the harness's `.clawd-harness.env`
-(or `~/.tldr/tokens.env`). No sign-in needed.
+By default the bridge uses whatever account your `claude` CLI is signed in to.
 
-Every 10 minutes it checks usage on each token and ranks them: spare weekly quota divided by
-hours until the weekly reset. So quota that is about to expire unused gets spent first.
-Accounts that are nearly out go last. If the pick fails, it tries the next one.
+Optional, if you have more than one subscription: make long-lived tokens with
+`claude setup-token` and put them in `~/.tldr/tokens.env`, one per line:
 
-See the current order: `curl -s http://127.0.0.1:8794/usage`. The popup footer shows which
-account answered.
+```
+CLAUDE_TOKEN_WORK=sk-ant-oat01-...
+CLAUDE_TOKEN_PERSONAL=sk-ant-oat01-...
+```
+
+Keep that file private. Never commit it. Every 10 minutes the bridge checks usage
+on each token and ranks them: spare weekly quota divided by hours until the weekly
+reset, so quota that is about to expire unused gets spent first. If the pick fails,
+it tries the next one. See the order: `curl -s http://127.0.0.1:8794/usage`.
 
 ## Tuning
 
-The prompt is at the top of `bridge/bridge.py`. Edit it, then restart the bridge:
-`sh bridge/install.sh`.
+The prompt is at the top of `bridge/bridge.py`. Edit it, then restart the bridge
+(`sh bridge/install.sh`, or stop and rerun `python3 bridge/bridge.py`).
 
 | env var | default | |
 |---|---|---|
@@ -58,14 +77,20 @@ The prompt is at the top of `bridge/bridge.py`. Edit it, then restart the bridge
 | `TLDR_CLAUDE_FALLBACK_MODEL` | `claude-opus-5-5` | used when every account is limited on the main model |
 | `TLDR_CODEX_MODEL` | *(codex default)* | |
 | `TLDR_TIMEOUT` | `180` | seconds |
+| `TLDR_TOKENS_ENV` | | extra file to read `CLAUDE_TOKEN_*` lines from |
 
 Test without the browser:
 ```sh
 python3 bridge/bridge.py --once claude < some-page.txt
 ```
 
+Logs (macOS install): `~/.tldr/bridge.log`.
+
 ## Notes
 
 - Keep the popup open until the answer lands. Closing it cancels the request.
 - Chrome blocks extensions on `chrome://` pages and the Web Store. PDFs in Chrome's viewer have no readable text either.
 - Only the top frame is read, so text inside iframes is skipped.
+- The page text is sent to Claude or GPT through your CLI. Don't use it on pages you wouldn't paste into a chat.
+
+Based on [tweet-qa](https://github.com/clawdbotatg/tweet-qa). MIT license.
